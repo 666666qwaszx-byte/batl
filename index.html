@@ -46,14 +46,14 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#12160f;colo
   padding:8px 16px;font-size:14px;white-space:nowrap;animation:hintout 5.5s forwards}
 @keyframes hintout{0%{opacity:0}8%{opacity:1}72%{opacity:1}100%{opacity:0;transform:translateX(-50%) translateY(-10px)}}
 
-#wpn{position:absolute;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 172px);
+#wpn{position:absolute;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 168px);
   text-align:center;min-width:120px}
 #wpnName{font-size:13px;opacity:.85;background:rgba(12,16,10,.55);border-radius:10px;padding:2px 8px;display:inline-block}
 #ammo{font-size:24px;font-weight:700;margin-top:3px;color:#ffe6a8;text-shadow:0 2px 6px rgba(0,0,0,.6)}
 #ammo.low{color:#ff7a5c}
 
-#hpwrap{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 30px);left:50%;
-  transform:translateX(-50%);width:min(46vw,190px);display:flex;flex-direction:column;gap:4px}
+#hpwrap{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 166px);left:14px;
+  width:min(48vw,186px);display:flex;flex-direction:column;gap:4px}
 #hpbar,#armorbar{height:11px;border-radius:6px;background:rgba(8,10,6,.6);
   border:1px solid rgba(255,255,255,.16);overflow:hidden}
 #armorbar{height:7px}
@@ -586,6 +586,7 @@ const WKEYS = ['pistol', 'rifle', 'shotgun'];
 
 /* ---------- actors ---------- */
 let actors = [];
+let ROUND_T = 0;
 let player = null;
 const fx = { tracers: [], flashes: [], nums: [], sparks: [], rings: [], corpses: [] };
 
@@ -597,7 +598,7 @@ function newActor(x, y, isPlayer, idx) {
     alive: true, isPlayer: !!isPlayer, kills: 0, cd: 0, hitT: 0, flashT: 0, muzzle: 0,
     vx: 0, vy: 0, idx: idx || 0,
     aiState: 'loot', aiTarget: null, aiTimer: 0, stuckT: 0, px: x, py: y,
-    reaction: 0, losT: 0, losOk: false, skill: rnd(0.10, 0.19), burst: 0, strafe: Math.random() < 0.5 ? 1 : -1,
+    reaction: 0, losT: 0, losOk: false, skill: rnd(0.13, 0.22), burst: 0, strafe: Math.random() < 0.5 ? 1 : -1,
     footT: 0
   };
 }
@@ -766,14 +767,15 @@ function damage(target, amount, from) {
   if (!target.alive) return;
   let dmg = amount;
   if (from && from.isPlayer) dmg *= 1.0;
-  else if (target.isPlayer) dmg *= 0.45;
-  else if (from) dmg *= 0.5;
+  else if (target.isPlayer) dmg *= 0.33;
+  else if (from) dmg *= 0.55;
   if (target.armor > 0) {
     const absorbed = Math.min(target.armor, dmg * 0.55);
     target.armor -= absorbed; dmg -= absorbed;
   }
   target.hp -= dmg;
   target.hitT = 0.14;
+  if (target.isPlayer) target.noDmgT = 0;
   const byPlayer = !!(from && from.isPlayer);
   if (byPlayer) {
     addNum(target.x, target.y - 6, Math.round(amount), '#ffd76a', true);
@@ -860,7 +862,7 @@ function updateBot(b, dt) {
   const needGun = !b.weapon || b.ammo <= 0;
 
   if (b.losT <= 0) { b.losT = 0.22; b.losOk = enemy ? hasLOS(b, enemy) : false; }
-  const inRange = !!(enemy && w && ed < w.range * 0.78 && b.losOk);
+  const inRange = !!(enemy && w && ed < w.range * 0.7 && b.losOk && (!enemy.isPlayer || ROUND_T > 16));
 
   /* pick a target */
   let tx = null, ty = null, speed = 152;
@@ -921,7 +923,7 @@ function updateBot(b, dt) {
       if (shoot(b, aim)) { b.burst--; b.reaction = rnd(0.06, 0.2); }
     } else {
       b.burst = rndi(3, 6);
-      b.reaction = rnd(0.45, 1.15);
+      b.reaction = rnd(0.6, 1.4);
     }
   } else if (inRange && b.reaction <= 0) {
     b.reaction = 0.3;
@@ -1133,7 +1135,7 @@ let VW = 0, VH = 0, DPR = 1, scale = 1;
 const cam = { x: MAPW / 2, y: MAPW / 2 };
 let roundT = 0, running = false, ended = false, shake = 0, tNow = 0;
 let kills = 0, myRank = 0, bestRank = 9;
-const BUILD = 'b6';
+const BUILD = 'b10';
 const ARD = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
 function ar(n) { return String(n).replace(/[0-9]/g, function (d) { return ARD[+d]; }); }
 function mmss(s) { s = Math.max(0, Math.round(s)); return ar(Math.floor(s / 60)) + ':' + ar(('0' + (s % 60)).slice(-2)); }
@@ -1322,6 +1324,8 @@ function updatePlayer(dt) {
   }
   if (player.cd > 0) player.cd -= dt;
   if (player.hitT > 0) player.hitT -= dt;
+  player.noDmgT = (player.noDmgT || 0) + dt;
+  if (player.noDmgT > 5 && player.hp < 100) player.hp = Math.min(100, player.hp + 3.2 * dt);
   if (player.muzzle > 0) player.muzzle -= dt;
   emptyMsgT -= dt;
 
@@ -1411,6 +1415,7 @@ function update(dt) {
   tNow += dt;
   if (!running) { updateFx(dt); if (shake > 0) shake = Math.max(0, shake - dt * 26); return; }
   roundT += dt;
+  ROUND_T = roundT;
   updateZone(dt, roundT);
   updatePlayer(dt);
   for (let i = 0; i < actors.length; i++) {
