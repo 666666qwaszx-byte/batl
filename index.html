@@ -1239,7 +1239,7 @@ el.stick.addEventListener('pointerdown', function (e) {
   e.preventDefault();
   initAudio();
   input.stickId = e.pointerId;
-  el.stick.setPointerCapture(e.pointerId);
+  if (el.stick.setPointerCapture) { try { el.stick.setPointerCapture(e.pointerId); } catch (err) { } }
   stickUpdate(e.clientX, e.clientY);
 });
 el.stick.addEventListener('pointermove', function (e) {
