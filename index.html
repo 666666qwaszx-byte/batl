@@ -1133,6 +1133,7 @@ let VW = 0, VH = 0, DPR = 1, scale = 1;
 const cam = { x: MAPW / 2, y: MAPW / 2 };
 let roundT = 0, running = false, ended = false, shake = 0, tNow = 0;
 let kills = 0, myRank = 0, bestRank = 9;
+const BUILD = 'b6';
 const ARD = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
 function ar(n) { return String(n).replace(/[0-9]/g, function (d) { return ARD[+d]; }); }
 function mmss(s) { s = Math.max(0, Math.round(s)); return ar(Math.floor(s / 60)) + ':' + ar(('0' + (s % 60)).slice(-2)); }
@@ -1255,11 +1256,26 @@ function stickEnd(e) {
 el.stick.addEventListener('pointerup', stickEnd);
 el.stick.addEventListener('pointercancel', stickEnd);
 
+function tapFire() {
+  if (!player || !player.alive) return;
+  const w = player.weapon ? WEAPONS[player.weapon] : null;
+  const tgt = nearestEnemy(w ? w.range * 1.05 : 620);
+  if (tgt) player.facing = Math.atan2(tgt.y - player.y, tgt.x - player.x);
+  if (player.weapon && player.ammo > 0) {
+    if (player.cd <= 0) shoot(player, player.facing);
+  } else if (emptyMsgT <= 0) {
+    emptyMsgT = 2.2;
+    feed(player.weapon ? 'الرصاص خلص - دوّر على صندوق' : 'مالكش سلاح - دوّر على صندوق', '#ffd76a');
+    sfxSafe('empty');
+  }
+}
+
 el.fire.addEventListener('pointerdown', function (e) {
   e.preventDefault();
   initAudio();
   input.firing = true;
   el.fire.classList.add('on');
+  tapFire();
 });
 function fireEnd() { input.firing = false; el.fire.classList.remove('on'); }
 el.fire.addEventListener('pointerup', fireEnd);
@@ -1267,7 +1283,7 @@ el.fire.addEventListener('pointercancel', fireEnd);
 
 window.addEventListener('keydown', function (e) {
   input.keys[e.key.toLowerCase()] = true;
-  if (e.key === ' ' || e.key === 'Enter') { initAudio(); input.firing = true; e.preventDefault(); }
+  if (e.key === ' ' || e.key === 'Enter') { initAudio(); input.firing = true; tapFire(); e.preventDefault(); }
 });
 window.addEventListener('keyup', function (e) {
   input.keys[e.key.toLowerCase()] = false;
@@ -1604,7 +1620,7 @@ function boot() {
 window.__BATL = {
   state: function () {
     return {
-      roundT: roundT, running: running, ended: ended, kills: kills, rank: myRank,
+      build: BUILD, roundT: roundT, running: running, ended: ended, kills: kills, rank: myRank,
       hp: player ? player.hp : -1, alive: player ? player.alive : false,
       bots: aliveBots(), ammo: player ? player.ammo : -1,
       weapon: player ? player.weapon : null, zoneR: Math.round(ZONE.r), stage: ZONE.stage,
