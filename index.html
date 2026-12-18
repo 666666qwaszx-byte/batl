@@ -293,9 +293,10 @@ function genWorld() {
   for (let i = 0; i < 20; i++) addCrate(rnd(150, MAPW - 150), rnd(150, MAPW - 150));
   for (let i = 0; i < 12; i++) addPickup(rnd(200, MAPW - 200), rnd(200, MAPW - 200), pick(['ammo', 'ammo', 'med', 'armor']));
 
-  /* the guaranteed starter crate: right next to spawn */
-  addCrate(spawn.x + 118, spawn.y + 30);
+  /* the guaranteed starter crate: straight to the player's right at spawn */
+  addCrate(spawn.x + 104, spawn.y + 40);
   MAP.starterCrate = MAP.crates[MAP.crates.length - 1];
+  MAP.starterCrate.starter = true;
 
   /* decor: rocks, bushes, trees */
   for (let i = 0; i < 130; i++) {
